@@ -1,0 +1,29 @@
+; Salin file ini menjadi payrollpro.ini lalu sesuaikan. JANGAN commit payrollpro.ini.
+; Password database TIDAK ditulis di sini: isi lewat variabel lingkungan (lihat password_env).
+; PENTING: komentar harus di baris sendiri, bukan di belakang nilai.
+[database]
+driver=ODBC Driver 18 for SQL Server
+; server contoh: localhost  atau  (local)\SQLEXPRESS  atau  nama-server
+server=localhost\\SQLEXPRESS
+; port 0 = port default / named instance
+port=0
+name=PayrollPro
+; true = Windows Authentication. false = pakai user + password dari variabel lingkungan
+trusted_connection=true
+user=
+password_env=PAYROLLPRO_DB_PASSWORD
+encrypt=true
+; true hanya untuk server lokal/dev tanpa sertifikat valid
+trust_server_certificate=true
+
+[api]
+; false = desktop mencatat absensi QR langsung ke SQL Server (perilaku lama).
+; true  = absensi QR dikirim ke PayrollPro.Api (sama dengan scanner HP).
+enabled=false
+; alamat API (HTTPS). Contoh: https://192.168.1.10:5443
+base_url=https://localhost:5443
+; kunci scanner dibaca dari variabel lingkungan ini (harus sama dengan Scanner:Key di API)
+key_env=PAYROLLPRO_SCANNER_KEY
+; true HANYA untuk dev dengan sertifikat self-signed
+ignore_ssl_errors=false
+timeout_ms=8000

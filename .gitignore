@@ -1,0 +1,17 @@
+build/
+CMakeLists.txt.user
+config/payrollpro.ini
+*.bak
+
+# API
+api/PayrollPro.Api/bin/
+api/PayrollPro.Api/obj/
+api/PayrollPro.Api/certs/*.pfx
+api/PayrollPro.Api/appsettings.Development.json
+api/PayrollPro.Api/appsettings.Local.json
+
+# Hasil build & paket rilis
+build-*/
+release_pack/
+installer_out/
+*.zip

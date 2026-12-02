@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0b1e">
+<title>PayrollPro — Kode QR Karyawan</title>
+<style>
+  :root { --bg:#0f0b1e; --card:#1a1530; --text:#f3f0ff; --muted:#a79fc9; --ok:#22c55e; --err:#ef4444; --warn:#f59e0b; --accent:#8b5cf6; --line:#3a3260; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { min-height:100vh; padding:12px 14px; max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+  h1 { font-size:18px; margin:6px 0 0; }
+  .muted { color:var(--muted); font-size:13px; }
+  button { font:inherit; border:0; border-radius:12px; padding:12px 16px; background:var(--accent); color:#fff; font-weight:600; min-height:44px; cursor:pointer; }
+  button.secondary { background:var(--card); color:var(--text); border:1px solid var(--line); }
+  input,select { font:inherit; width:100%; padding:12px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); min-height:44px; }
+  .row { display:flex; gap:8px; }
+  .panel { background:var(--card); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .qrbox { align-self:center; background:#fff; border-radius:12px; padding:6px; line-height:0; }
+  .qrbox svg { width:min(70vw,300px); height:auto; }
+  .who { text-align:center; }
+  .who .name { font-size:22px; font-weight:700; }
+  .who .meta { color:var(--muted); font-size:14px; margin-top:2px; }
+  .banner { border-radius:14px; padding:14px 16px; font-weight:600; background:rgba(167,159,201,.12); min-height:56px; display:flex; flex-direction:column; justify-content:center; gap:2px; }
+  .banner.ok { background:rgba(34,197,94,.18); color:var(--ok); }
+  .banner.warn { background:rgba(245,158,11,.18); color:var(--warn); }
+  .banner.err { background:rgba(239,68,68,.18); color:var(--err); }
+  .banner small { font-weight:400; color:var(--text); opacity:.85; }
+  ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  li { background:var(--bg); border-radius:10px; padding:8px 12px; font-size:14px; display:flex; gap:8px; }
+  li b.in { color:var(--ok); } li b.out { color:var(--warn); }
+  li span.n { flex:1; }
+  dialog { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:16px; max-width:360px; width:calc(100% - 32px); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  @media print {
+    body { background:#fff; color:#000; }
+    .noprint { display:none !important; }
+    .panel { background:#fff; }
+    .who .meta { color:#333; }
+  }
+</style>
+</head>
+<body>
+  <h1 class="noprint">Kode QR Karyawan</h1>
+  <div class="muted noprint" id="status">Memuat…</div>
+
+  <div class="panel" id="dailyPanel">
+    <div class="who">
+      <div class="name">QR Absensi Hari Ini</div>
+      <div class="meta" id="dailyDate">Memuat…</div>
+    </div>
+    <div class="qrbox" id="dailyQr" hidden></div>
+    <div class="muted" style="text-align:center">Tampilkan di layar kantor. Karyawan memindainya lewat HP (/scan/). QR berganti otomatis setiap hari.</div>
+    <div class="row noprint"><button class="secondary" id="btnDailyFull" style="flex:1">Layar Penuh</button><button class="secondary" id="btnDailyReload" style="flex:1">Muat Ulang</button></div>
+  </div>
+
+  <div class="row noprint">
+    <input id="search" placeholder="Cari nama atau kode karyawan…" autocomplete="off">
+    <button class="secondary" id="btnKey" style="white-space:nowrap">Kunci Admin</button>
+  </div>
+  <select id="pick" size="1" class="noprint" aria-label="Pilih karyawan"></select>
+
+  <div class="panel" id="card">
+    <div class="who">
+      <div class="name" id="name">Pilih karyawan</div>
+      <div class="meta" id="meta">Nama, kode, dan QR akan tampil di sini.</div>
+    </div>
+    <div class="qrbox" id="qr" hidden></div>
+    <div class="muted" style="text-align:center" id="hint"></div>
+  </div>
+
+  <div class="banner noprint" id="banner">Menunggu pemindaian…</div>
+
+  <div class="row noprint">
+    <button class="secondary" id="btnPrint" style="flex:1">Cetak Kartu QR</button>
+    <a href="/scan/" style="flex:1;text-decoration:none"><button class="secondary" style="width:100%">Buka Scanner Kamera</button></a>
+  </div>
+
+  <div class="muted noprint">Pindaian terbaru (semua karyawan)</div>
+  <ul id="history" class="noprint"></ul>
+
+  <dialog id="keyDialog">
+    <form method="dialog" id="keyForm" style="display:flex;flex-direction:column;gap:10px">
+      <b>Kunci Admin</b>
+      <span class="muted">Isi Scanner:AdminKey dari server. Disimpan hanya di perangkat ini. Jangan dibagikan ke karyawan: kunci ini membuka daftar semua kode QR.</span>
+      <input id="keyInput" type="password" autocomplete="off" placeholder="Kunci admin">
+      <div class="row"><button class="secondary" value="cancel" style="flex:1">Batal</button><button value="ok" style="flex:1">Simpan</button></div>
+    </form>
+  </dialog>
+
+<script src="qr.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const KEY_STORE = 'pp_admin_key';
+  let employees = [], selected = null, baselineLogId = 0, timer = null;
+
+  const getKey = () => { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } };
+  const setKey = v => { try { localStorage.setItem(KEY_STORE, v); } catch (e) { /* mode privat */ } };
+  const api = path => fetch(path, { headers: { 'X-Scanner-Key': getKey() }, cache: 'no-store' });
+
+  function banner(kind, title, detail) {
+    const b = $('banner'); b.className = 'banner noprint ' + kind; b.textContent = '';
+    const t = document.createElement('span'); t.textContent = title; b.appendChild(t);
+    if (detail) { const s = document.createElement('small'); s.textContent = detail; b.appendChild(s); }
+  }
+
+  let dailyDate = '';
+  async function loadDaily() {
+    if (!getKey()) return;
+    try {
+      const r = await api('/api/attendance/daily-qr');
+      if (r.status === 401) { $('dailyDate').textContent = 'Kunci admin ditolak.'; return; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      const svg = PPQr.toSvg(d.payload, 300);          // "PPD:<guid>" = 40 byte, dibuat server
+      $('dailyQr').innerHTML = svg; $('dailyQr').hidden = !svg;
+      dailyDate = d.date;
+      $('dailyDate').textContent = new Date(d.date + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (d.requireDaily ? ' · wajib QR harian' : '');
+    } catch (e) { $('dailyDate').textContent = 'Gagal memuat QR harian. Periksa koneksi ke server.'; }
+  }
+  // Ganti otomatis saat tanggal berubah (layar kantor dibiarkan menyala semalaman).
+  const todayStr = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+  setInterval(() => { if (dailyDate && dailyDate !== todayStr()) loadDaily(); }, 60000);
+  $('btnDailyReload').onclick = loadDaily;
+  $('btnDailyFull').onclick = () => { const el = $('dailyPanel'); if (el.requestFullscreen) el.requestFullscreen(); };
+
+  function renderOptions(list) {
+    const sel = $('pick'); sel.textContent = '';
+    const first = document.createElement('option'); first.value = ''; first.textContent = list.length ? '— pilih karyawan —' : 'Tidak ada hasil'; sel.appendChild(first);
+    list.forEach(e => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.code + ' — ' + e.name; sel.appendChild(o); });
+    if (selected) sel.value = String(selected.id);
+  }
+
+  async function loadEmployees() {
+    if (!getKey()) { banner('warn', 'Kunci admin belum diisi', 'Ketuk "Kunci Admin".'); return; }
+    try {
+      const r = await api('/api/employees/active');
+      if (r.status === 401) { banner('err', 'Kunci admin ditolak', 'Periksa Scanner:AdminKey di server.'); return; }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      loadDaily();
+      employees = (await r.json()).items || [];
+      renderOptions(employees);
+      banner('', 'Pilih karyawan untuk menampilkan QR-nya.');
+      const id = new URLSearchParams(location.search).get('emp');     // tautan langsung ?emp=<id>
+      if (id) { const e = employees.find(x => String(x.id) === id); if (e) select(e); }
+    } catch (e) { banner('err', 'Gagal memuat daftar karyawan', 'Periksa koneksi ke server.'); }
+  }
+
+  function select(e) {
+    selected = e;
+    $('name').textContent = e.name;
+    $('meta').textContent = e.code + ' · ' + e.department + ' · ' + e.position;
+    const svg = PPQr.toSvg(e.token, 300);
+    $('qr').innerHTML = svg;            // SVG dibuat oleh PPQr dari GUID; tidak ada input pengguna mentah
+    $('qr').hidden = !svg;
+    $('hint').textContent = 'Arahkan kamera di halaman Scanner (/scan/) ke QR ini.';
+    baselineLogId = 0;
+    poll(true);
+    banner('', 'Menunggu ' + e.name + ' dipindai…');
+  }
+
+  function addHistory(it) {
+    const li = document.createElement('li');
+    const b = document.createElement('b'); b.className = it.type === 'MASUK' ? 'in' : 'out'; b.textContent = it.type;
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = (it.code ? it.code + ' ' : '') + it.name;
+    const t = document.createElement('span'); t.className = 'muted'; t.textContent = it.time;
+    li.append(b, n, t); $('history').appendChild(li);
+  }
+
+  async function poll(initial) {
+    if (!getKey()) return;
+    try {
+      const r = await api('/api/attendance/today'); if (!r.ok) return;
+      const items = (await r.json()).items || [];
+      $('history').textContent = ''; items.slice(0, 8).forEach(addHistory);
+      if (!selected) return;
+      const mine = items.filter(x => x.employeeId === selected.id);
+      const newest = mine.reduce((m, x) => Math.max(m, x.id), 0);
+      if (initial) { baselineLogId = newest; return; }             // pindaian lama tidak dihitung
+      if (newest > baselineLogId) {
+        const it = mine.find(x => x.id === newest); baselineLogId = newest;
+        banner('ok', '✔ ' + it.name + ' — ' + it.type + ' tercatat', 'Pukul ' + it.time + ' · tersimpan di database');
+      }
+    } catch (e) { /* abaikan; coba lagi pada siklus berikutnya */ }
+  }
+
+  $('search').addEventListener('input', () => {
+    const q = $('search').value.trim().toLowerCase();
+    renderOptions(q ? employees.filter(e => e.name.toLowerCase().includes(q) || e.code.toLowerCase().includes(q)) : employees);
+  });
+  $('pick').addEventListener('change', () => { const e = employees.find(x => String(x.id) === $('pick').value); if (e) select(e); });
+  $('btnPrint').onclick = () => window.print();
+  $('btnKey').onclick = () => { $('keyInput').value = ''; $('keyDialog').showModal(); };
+  $('keyDialog').addEventListener('close', () => {
+    if ($('keyDialog').returnValue === 'ok' && $('keyInput').value.trim()) { setKey($('keyInput').value.trim()); loadDaily(); loadEmployees(); }
+  });
+
+  fetch('/api/health').then(r => r.json()).then(d => { $('status').textContent = d.ok ? 'Server terhubung' : 'Server aktif, database bermasalah'; })
+    .catch(() => { $('status').textContent = 'Server tidak terjangkau'; });
+  loadDaily();
+  loadEmployees();
+  timer = setInterval(() => poll(false), 3000);
+})();
+</script>
+</body>
+</html>
